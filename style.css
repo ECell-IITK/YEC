@@ -905,7 +905,6 @@ body {
   overflow: auto;
   max-inline-size: 100%;
   max-block-size: min(460px, 70vh);
-  container-type: inline-size;
   border-radius: 14px;
   border: 1px solid rgba(15, 23, 42, 0.1);
   background: #FFFFFF;
@@ -965,75 +964,6 @@ body {
 .results-table .col-primary {
   font-weight: 600;
   color: var(--text-primary);
-}
-
-@container (width < 600px) {
-  .results-table-wrapper {
-    border: none;
-    background: transparent;
-    box-shadow: none;
-    max-block-size: none;
-  }
-
-  .results-table,
-  .results-table thead,
-  .results-table tbody,
-  .results-table tr,
-  .results-table th,
-  .results-table td {
-    display: block;
-  }
-
-  .results-table thead {
-    display: none;
-  }
-
-  .results-table tbody tr {
-    background: #FFFFFF !important;
-    border: 1px solid rgba(15, 23, 42, 0.09);
-    border-radius: 14px;
-    padding: 12px 14px;
-    margin-block-end: 12px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-  }
-
-  .results-table tbody tr:last-child {
-    margin-block-end: 0;
-  }
-
-  .results-table tbody th.col-primary {
-    background: #F8FAFC;
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-bottom: 8px;
-    border-bottom: none;
-    font-size: 0.96rem;
-  }
-
-  .results-table tbody td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 7px 4px;
-    border-bottom: 1px dashed rgba(15, 23, 42, 0.08);
-    text-align: right;
-  }
-
-  .results-table tbody td:last-child {
-    border-bottom: none;
-    padding-bottom: 2px;
-  }
-
-  .results-table tbody td::before {
-    content: attr(data-label);
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-    text-align: left;
-  }
 }
 
 .sheet-embed-container {
@@ -1685,6 +1615,17 @@ body {
     font-size: 0.72rem;
   }
   
+  .results-table thead th {
+    padding: 10px 12px;
+    font-size: 0.74rem;
+  }
+
+  .results-table tbody th,
+  .results-table tbody td {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+  }
+
   .sheet-embed-container {
     height: 320px;
     border-radius: 12px;

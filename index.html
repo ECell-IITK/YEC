@@ -418,27 +418,40 @@
         <!-- Section: Results -->
         <section class="page-section" id="results">
             <div class="section-container">
-                <div class="clean-card section-card">
+                <div class="clean-card section-card results-card">
                     <div class="card-header-clean text-center">
-                        <h2 class="card-title text-center">Competition Results</h2>
-                        <p class="card-desc" style="max-width: 680px; margin: 0 auto;">
-                            View the official shortlisted candidates and round results below. You can browse through the embedded spreadsheet or open the full sheet in Google Sheets.
+                        <h2 class="card-title text-center" id="results-title">Competition Results</h2>
+                        <p class="card-desc" style="max-width: 640px; margin: 0 auto;">
+                            Official shortlisted candidates and teams. Browse the live list below or open in Google Sheets.
                         </p>
                     </div>
 
-                    <div class="results-actions-bar">
-                        <a href="https://docs.google.com/spreadsheets/d/1Aipsh4Ws9iUzqdEHiNowfgybCHmOaGRLHX8TG7XVc9U/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn-open-sheet">
-                            <i class="fas fa-external-link-alt"></i> Open in Google Sheets
-                        </a>
-                    </div>
+                    <div class="results-shell">
+                        <div class="results-actions-bar">
+                            <a href="https://docs.google.com/spreadsheets/d/1Aipsh4Ws9iUzqdEHiNowfgybCHmOaGRLHX8TG7XVc9U/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn-open-sheet">
+                                <i class="fas fa-external-link-alt" aria-hidden="true"></i> Open in Google Sheets
+                            </a>
+                        </div>
 
-                    <div class="sheet-embed-container">
-                        <iframe 
-                            src="https://docs.google.com/spreadsheets/d/1Aipsh4Ws9iUzqdEHiNowfgybCHmOaGRLHX8TG7XVc9U/preview" 
-                            title="YEC Competition Results Spreadsheet" 
-                            loading="lazy" 
-                            allowfullscreen>
-                        </iframe>
+                        <div id="results-loading" class="results-status-box">
+                            <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                            <span>Loading results...</span>
+                        </div>
+
+                        <div tabindex="0" role="region" aria-labelledby="results-title" class="results-table-wrapper" id="results-table-wrapper" hidden>
+                            <table class="results-table" id="results-table">
+                                <thead id="results-thead"></thead>
+                                <tbody id="results-tbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div class="sheet-embed-container" id="results-iframe-fallback" hidden>
+                            <iframe 
+                                data-src="https://docs.google.com/spreadsheets/d/1Aipsh4Ws9iUzqdEHiNowfgybCHmOaGRLHX8TG7XVc9U/preview" 
+                                title="YEC Competition Results Spreadsheet" 
+                                allowfullscreen>
+                            </iframe>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -642,6 +655,127 @@
                 navBar.classList.remove("active");
             });
         });
+
+        // Live Google Sheets Results Loader
+        (function initResultsSheet() {
+            const SHEET_ID = "1Aipsh4Ws9iUzqdEHiNowfgybCHmOaGRLHX8TG7XVc9U";
+            const loadingEl = document.getElementById("results-loading");
+            const wrapperEl = document.getElementById("results-table-wrapper");
+            const theadEl = document.getElementById("results-thead");
+            const tbodyEl = document.getElementById("results-tbody");
+            const fallbackEl = document.getElementById("results-iframe-fallback");
+
+            if (!wrapperEl || !theadEl || !tbodyEl) return;
+
+            let loaded = false;
+
+            function cellText(cell) {
+                if (!cell) return "";
+                const raw = cell.f !== undefined && cell.f !== null && String(cell.f).trim() !== ""
+                    ? cell.f
+                    : cell.v;
+                return raw === undefined || raw === null ? "" : String(raw).trim();
+            }
+
+            function showFallback() {
+                if (loaded) return;
+                loaded = true;
+                if (loadingEl) loadingEl.hidden = true;
+                if (fallbackEl) {
+                    const iframe = fallbackEl.querySelector("iframe");
+                    if (iframe && !iframe.src && iframe.dataset.src) {
+                        iframe.src = iframe.dataset.src;
+                    }
+                    fallbackEl.hidden = false;
+                }
+            }
+
+            window.handleYecResultsSheet = function (payload) {
+                if (loaded) return;
+                if (!payload || payload.status !== "ok" || !payload.table) {
+                    showFallback();
+                    return;
+                }
+
+                const cols = payload.table.cols || [];
+                const rawRows = (payload.table.rows || []).map((r) => (r.c || []).map(cellText));
+
+                const hasColLabels = cols.some((c) => c.label && c.label.trim() !== "");
+                let headerRow = [];
+                let bodyRows = [];
+
+                if (hasColLabels) {
+                    headerRow = cols.map((c) => (c.label || "").trim());
+                    bodyRows = rawRows;
+                } else {
+                    const firstNonEmptyIdx = rawRows.findIndex((row) => row.some((v) => v !== ""));
+                    if (firstNonEmptyIdx === -1) {
+                        showFallback();
+                        return;
+                    }
+                    headerRow = rawRows[firstNonEmptyIdx];
+                    bodyRows = rawRows.slice(firstNonEmptyIdx + 1);
+                }
+
+                bodyRows = bodyRows.filter((row) => row.some((v) => v !== ""));
+
+                const maxCols = Math.max(headerRow.length, ...bodyRows.map((r) => r.length), 0);
+                const keepIndices = [];
+                for (let i = 0; i < maxCols; i++) {
+                    const hasVal = (headerRow[i] || "") !== "" || bodyRows.some((r) => (r[i] || "") !== "");
+                    if (hasVal) keepIndices.push(i);
+                }
+
+                if (keepIndices.length === 0) {
+                    showFallback();
+                    return;
+                }
+
+                const activeHeaders = keepIndices.map((idx, pos) => headerRow[idx] || ("Column " + (pos + 1)));
+
+                theadEl.textContent = "";
+                const headTr = document.createElement("tr");
+                activeHeaders.forEach((h) => {
+                    const th = document.createElement("th");
+                    th.scope = "col";
+                    th.textContent = h;
+                    headTr.appendChild(th);
+                });
+                theadEl.appendChild(headTr);
+
+                tbodyEl.textContent = "";
+                const frag = document.createDocumentFragment();
+                bodyRows.forEach((row) => {
+                    const tr = document.createElement("tr");
+                    keepIndices.forEach((idx, colIdx) => {
+                        const cellEl = document.createElement(colIdx === 0 ? "th" : "td");
+                        if (colIdx === 0) {
+                            cellEl.scope = "row";
+                            cellEl.className = "col-primary";
+                        }
+                        cellEl.dataset.label = activeHeaders[colIdx] || "";
+                        cellEl.textContent = row[idx] || "—";
+                        tr.appendChild(cellEl);
+                    });
+                    frag.appendChild(tr);
+                });
+                tbodyEl.appendChild(frag);
+
+                loaded = true;
+                if (loadingEl) loadingEl.hidden = true;
+                wrapperEl.hidden = false;
+            };
+
+            const script = document.createElement("script");
+            script.src = "https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=responseHandler:handleYecResultsSheet";
+            script.async = true;
+            script.onerror = showFallback;
+            document.body.appendChild(script);
+
+            setTimeout(function () {
+                if (!loaded) showFallback();
+            }, 5000);
+        })();
     </script>
 </body>
 
